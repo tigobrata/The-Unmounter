@@ -21,16 +21,28 @@ The app runs as your user with no privileged helper. It uses standard macOS unmo
 
 ## Check it yourself
 
-You can read the entire [app source](src/) in three files. [The disk worker](src/engine.rb) performs the local checks. [The interface](src/app.js) displays what it finds. [The quit helper](src/quit.js) asks a selected app to close. [The build script](scripts/build) shows what goes into the ZIP.
+You can do these checks with tools that come with macOS.
 
-Open the app, then run these commands in Terminal from a checkout of the matching source version. Change the path if you installed the app elsewhere.
+1. **Look for network activity.** Open Activity Monitor and select the **Network** tab. Find The Unmounter and watch its sent and received bytes while using **Refresh** and **Investigate**. For a socket check, get its PID from Activity Monitor and run `/usr/sbin/lsof -nP -a -p PID -i` in Terminal. Replace `PID` with that number or a comma-separated list that includes any running helpers. A socket marked `LISTEN` is a listening port. An empty result means the command found no matching sockets at that moment. Repeat the check while using the app. Short-lived connections can fall between checks.
+2. **Check keyboard permissions.** Open **System Settings → Privacy & Security → Input Monitoring**. The Unmounter works with that permission off. This checks which apps you’ve allowed to monitor global input. [Apple’s Input Monitoring guide](https://support.apple.com/guide/mac-help/mchl4cedafb6/mac)
+3. **Check who signed the app.** In Terminal, run `/usr/sbin/spctl --assess --type execute --verbose=4 "/Applications/The Unmounter.app"`. Change the path if you installed it somewhere else. For the public download, look for acceptance and the expected Developer ID publisher. The current 1.7 local build is ad hoc and was rejected by this check. Gatekeeper checks distribution trust. The privacy checks above cover observed behavior. [Apple’s notarization guide](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)
+4. **Inspect the code in the bundle.** From a checkout of the matching version, run the following. The two `cmp` commands are silent when the files match. The interface in the tested 1.7 bundle decompiles with an extra blank line at the end.
+
+   ```sh
+   app="/Applications/The Unmounter.app"
+   /usr/bin/cmp src/engine.rb "$app/Contents/Resources/engine.rb"
+   /usr/bin/cmp src/quit.js "$app/Contents/Resources/quit.js"
+   /usr/bin/osadecompile "$app/Contents/Resources/Scripts/main.scpt" | /usr/bin/diff -u src/app.js -
+   ```
+
+The [source](src/) and [build recipe](scripts/build) show what the app does and how it is packaged. The checked-in build recipe is available for anyone who wants to build their own copy.
+
+### Optional project script
+
+If you prefer a single command, our [verification script](scripts/verify-privacy) automates the file comparisons and samples internet sockets. It is maintained by this project and is an optional shortcut for the manual checks. Run it from a matching checkout with the app open.
 
 ```sh
-scripts/verify-privacy "$HOME/Applications/The Unmounter.app" 30
+scripts/verify-privacy "/Applications/The Unmounter.app" 30
 ```
 
-The script checks the bundle's signature integrity, compares its packaged scripts and artwork with the checkout, and watches the running app and visible child processes for IPv4 and IPv6 sockets. Click **Refresh** or **Investigate** during the check to include those actions. The script runs locally and reports its findings in Terminal.
-
-For a manual spot check, look up the app's PID in Activity Monitor and run `/usr/sbin/lsof -nP -a -p PID -i`. Replace `PID` with that number or a comma-separated list that includes any running helpers. An empty result means the command found no matching sockets at that moment. Review the [disk safety tests](TEST-RESULTS.md) for what happens during an eject.
-
-Apple signing and notarization are separate from this project's privacy checks. [Release checklist](RELEASE.md)
+[Disk safety test results](TEST-RESULTS.md) · [Release checklist](RELEASE.md)

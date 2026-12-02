@@ -6,7 +6,7 @@ Click **Eject** beside your drive, USB stick, or SD card. If macOS refuses, open
 
 ## Privacy you can verify
 
-**No telemetry, no network client, no listening service, and no global keyboard monitoring.** The app checks drive metadata and open file paths locally to explain eject refusals. The source is public and the checks are available to run on your own Mac.
+**No telemetry, no network client, no listening service, and no global keyboard monitoring.** The app checks drive metadata and open file paths locally to explain eject refusals. You can check the running app with built-in macOS tools and inspect the code in the bundle.
 
 [See what the app accesses and how to verify it](PRIVACY.md#check-it-yourself) · [Read the disk safety test results](TEST-RESULTS.md)
 
