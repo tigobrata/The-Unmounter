@@ -19,6 +19,18 @@ The app runs as your user with no privileged helper. It uses standard macOS unmo
 - A 25-second observation took 158 socket samples of the installed app and its visible descendants, alongside an APFS test on a disposable disk image. It found no IPv4 or IPv6 sockets. Sampling can miss very short-lived connections and cannot establish a permanent network restriction.
 - The build has Hardened Runtime enabled and no declared entitlements. It does not use App Sandbox or an OS-enforced network deny rule. The current signature is ad hoc. The final Developer ID-signed and notarized archive still needs a repeat of these checks before distribution.
 
-The source is available in [src/](src/). The [test results](TEST-RESULTS.md) cover disk safety, including checksum verification after remount. To check for open IPv4 or IPv6 sockets at a given moment, run `/usr/sbin/lsof -nP -a -p PID -i` with the app's PID from Activity Monitor. Include any running helper PIDs as a comma-separated list. This checks live sockets at the time of the command.
+## Check it yourself
+
+You can read the entire [app source](src/) in three files. [The disk worker](src/engine.rb) performs the local checks. [The interface](src/app.js) displays what it finds. [The quit helper](src/quit.js) asks a selected app to close. [The build script](scripts/build) shows what goes into the ZIP.
+
+Open the app, then run these commands in Terminal from a checkout of the matching source version. Change the path if you installed the app elsewhere.
+
+```sh
+scripts/verify-privacy "$HOME/Applications/The Unmounter.app" 30
+```
+
+The script checks the bundle's signature integrity, compares its packaged scripts and artwork with the checkout, and watches the running app and visible child processes for IPv4 and IPv6 sockets. Click **Refresh** or **Investigate** during the check to include those actions. The script runs locally and reports its findings in Terminal.
+
+For a manual spot check, look up the app's PID in Activity Monitor and run `/usr/sbin/lsof -nP -a -p PID -i`. Replace `PID` with that number or a comma-separated list that includes any running helpers. An empty result means the command found no matching sockets at that moment. Review the [disk safety tests](TEST-RESULTS.md) for what happens during an eject.
 
 Apple signing and notarization are separate from this project's privacy checks. [Release checklist](RELEASE.md)

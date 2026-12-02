@@ -1,0 +1,72 @@
+#!/usr/bin/ruby
+require 'open3'
+
+def command(*args)
+  output, error, status = Open3.capture3(*args)
+  abort "#{args.first} failed: #{error.strip}" unless status.success?
+  output
+end
+
+def process_table
+  command('/bin/ps', '-axww', '-o', 'pid=,ppid=,comm=').lines.map do |line|
+    pid, parent, executable = line.strip.split(/\s+/, 3)
+    [Integer(pid), Integer(parent), executable]
+  end
+end
+
+def internet_sockets(pids)
+  output, error, status = Open3.capture3(
+    '/usr/sbin/lsof', '-nP', '-a', '-p', pids.join(','), '-i'
+  )
+  valid = status.success? || (status.exitstatus == 1 && output.empty?)
+  abort "Could not inspect sockets: #{error.strip}" unless valid && error.empty?
+  output
+end
+
+abort 'Usage: scripts/verify-privacy [path-to-running-app] [seconds]' if ARGV.length > 2
+seconds = Integer(ARGV.fetch(1, '30'), exception: false)
+abort 'Choose a duration between 1 and 600 seconds.' unless seconds && (1..600).cover?(seconds)
+
+root = File.expand_path('..', __dir__)
+app = File.realpath(ARGV.fetch(0, File.join(Dir.home, 'Applications', 'The Unmounter.app')))
+resources = File.join(app, 'Contents', 'Resources')
+command('/usr/bin/codesign', '--verify', '--deep', '--strict', app)
+puts 'PASS bundle signature integrity'
+{
+  'src/engine.rb' => 'engine.rb',
+  'src/quit.js' => 'quit.js',
+  'assets/drive13.png' => 'drive.png',
+  'assets/TheUnmounter.icns' => 'applet.icns'
+}.each do |source, packaged|
+  abort "Mismatch: #{source}" unless File.binread(File.join(root, source)) == File.binread(File.join(resources, packaged))
+end
+decoded = command('/usr/bin/osadecompile', File.join(resources, 'Scripts', 'main.scpt'))
+expected = File.binread(File.join(root, 'src', 'app.js'))
+abort 'Mismatch: src/app.js' unless decoded.b == expected || decoded.b == expected + "\n"
+puts 'PASS app scripts and artwork match this checkout'
+
+executable = File.join(app, 'Contents', 'MacOS', 'applet')
+pids = process_table.select { |_, _, path| path == executable }.map(&:first)
+abort 'Open this copy of The Unmounter before running the check.' unless pids.size == 1
+app_pid = pids.fetch(0)
+puts "Watching for IPv4 and IPv6 sockets for #{seconds} seconds. Try Refresh or Investigate now."
+$stdout.flush
+deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + seconds
+samples = 0
+loop do
+  rows = process_table
+  abort 'The app closed during observation.' unless rows.any? { |pid, _, path| pid == app_pid && path == executable }
+  family = [app_pid]
+  loop do
+    additions = rows.select { |pid, parent, _| family.include?(parent) && !family.include?(pid) }.map(&:first)
+    break if additions.empty?
+    family.concat(additions)
+  end
+  sockets = internet_sockets(family)
+  abort "FAIL internet sockets observed:\n#{sockets}" unless sockets.empty?
+  samples += 1
+  break if Process.clock_gettime(Process::CLOCK_MONOTONIC) >= deadline
+  sleep 0.1
+end
+puts "PASS no IPv4 or IPv6 sockets observed in #{samples} samples."
+puts 'Sampling can miss short-lived connections. This check is not an OS network restriction.'

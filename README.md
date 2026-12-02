@@ -4,6 +4,12 @@ I built The Unmounter because I got tired of my Mac telling me a drive was “in
 
 Click **Eject** beside your drive, USB stick, or SD card. If macOS refuses, open **Investigate** to see which app or file is holding it up. Save your work, close what’s open, and try again. When you see **Safe to unplug**, you’re good to go.
 
+## Privacy you can verify
+
+**No telemetry, no network client, no listening service, and no global keyboard monitoring.** The app checks drive metadata and open file paths locally to explain eject refusals. The source is public and the checks are available to run on your own Mac.
+
+[See what the app accesses and how to verify it](PRIVACY.md#check-it-yourself) · [Read the disk safety test results](TEST-RESULTS.md)
+
 ## How I built and tested it
 
 I used Codex extensively to write, revise, and test The Unmounter. I set the requirements and tried the app on my Mac. The app itself doesn’t use AI when it runs, and it has no telemetry.
@@ -33,11 +39,9 @@ scripts/build
 
 The build produces `build/local-build.zip` for local testing. The soak test accepts HFS+, APFS, ExFAT and “MS-DOS FAT32”. It creates a new disk image, matches its backing file and virtual-device type, writes randomized data, ejects, remounts and checks SHA-256. The GitHub Actions workflow runs tests on changes and schedules longer nightly runs when enabled on GitHub.
 
-## Privacy
+## Reporting a problem
 
-**No telemetry, no network connections from the app, no listening ports, and no global keyboard monitoring.** The app checks local drive metadata and which apps have files open so it can explain an eject refusal. The [privacy and security notes](PRIVACY.md) explain what stays on your Mac, what we verified, and how to check for yourself.
-
-For bug reports, include the app version, macOS version, drive type, file system, and what happened. Redact personal filenames and device identifiers from screenshots.
+Include the app version, macOS version, drive type, file system, and what happened. Redact personal filenames and device identifiers from screenshots.
 
 ## Distribution status
 
