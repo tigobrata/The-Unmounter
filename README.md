@@ -8,7 +8,7 @@ Click **Eject** beside your drive, USB stick, or SD card. If macOS refuses, open
 
 I used Codex extensively to write, revise, and test The Unmounter. I set the requirements and tried the app on my Mac. The app itself doesn’t use AI when it runs, and it has no telemetry.
 
-One test exposed a case I cared about: a program could be closed just because it had a folder open on the drive. The app now leaves ordinary blockers for you to review in **Investigate**, and it waits for macOS to confirm a normal eject before saying **Safe to unplug**.
+While reviewing the eject logic, we found that a program could be closed just because it had a folder open on the drive. The app now leaves ordinary blockers for you to review in **Investigate**, and it waits for macOS to confirm a normal eject before saying **Safe to unplug**.
 
 The test suite completed **80 eject and remount cycles** across three development stages, including **24 on the final 1.7 worker**. Every post-remount file checksum matched. The tests also exercised drive swaps, failed ejects, and an attempt to stop a process that was still writing. The stress tests used disposable disk images on one Mac. Physical SD cards, USB drives, broader macOS compatibility, and the signed download still need testing.
 
