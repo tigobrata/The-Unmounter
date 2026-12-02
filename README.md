@@ -33,9 +33,11 @@ scripts/build
 
 The build produces `build/local-build.zip` for local testing. The soak test accepts HFS+, APFS, ExFAT and “MS-DOS FAT32”. It creates a new disk image, matches its backing file and virtual-device type, writes randomized data, ejects, remounts and checks SHA-256. The GitHub Actions workflow runs tests on changes and schedules longer nightly runs when enabled on GitHub.
 
-## Privacy and support
+## Privacy
 
-The app's own code has no telemetry, account, advertising or network client. It reads local disk metadata, process IDs and open file paths to explain blockers. The UI receives those results through a private, unlinked temporary file. The worker keeps a per-drive lock file in the user's Library/Caches directory. macOS may independently perform Gatekeeper checks or keep system logs. Report the app version, macOS version, drive type, file system and observed outcome. Redact personal filenames and device identifiers from screenshots.
+**No telemetry, no network connections from the app, no listening ports, and no global keyboard monitoring.** The app checks local drive metadata and which apps have files open so it can explain an eject refusal. The [privacy and security notes](PRIVACY.md) explain what stays on your Mac, what we verified, and how to check for yourself.
+
+For bug reports, include the app version, macOS version, drive type, file system, and what happened. Redact personal filenames and device identifiers from screenshots.
 
 ## Distribution status
 
