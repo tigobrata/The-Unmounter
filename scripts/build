@@ -1,0 +1,28 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p build
+stage=$(mktemp -d "$PWD/build/stage.XXXXXX")
+trap 'rm -rf "$stage"' EXIT
+app="$stage/The Unmounter.app"
+/usr/bin/osacompile -s -l JavaScript -o "$app" src/app.js
+cp src/{engine.rb,quit.js} "$app/Contents/Resources/"
+cp assets/drive13.png "$app/Contents/Resources/drive.png"
+cp assets/TheUnmounter.icns "$app/Contents/Resources/applet.icns"
+plist="$app/Contents/Info.plist"
+setkey() {
+  /usr/libexec/PlistBuddy -c "Delete :$1" "$plist" >/dev/null 2>&1 || true
+  /usr/libexec/PlistBuddy -c "Add :$1 string $2" "$plist"
+}
+setkey CFBundleIdentifier pt.tiago.the-unmounter
+setkey CFBundleShortVersionString 1.7
+setkey CFBundleVersion 8
+setkey NSRemovableVolumesUsageDescription 'Check which apps are using files on the drive you select.'
+for capability in AppleEvents AppleMusic Calendars Camera Contacts HomeKit Microphone PhotoLibrary Reminders Siri SystemAdministration; do
+  /usr/libexec/PlistBuddy -c "Delete :NS${capability}UsageDescription" "$plist" >/dev/null 2>&1 || true
+done
+# This build is for local testing. Distribution signing is a separate release step.
+/usr/bin/codesign --force --options runtime --sign - "$app"
+/usr/bin/codesign --verify --strict --deep "$app"
+/usr/bin/ditto -c -k --sequesterRsrc --keepParent "$app" "$stage/local-build.zip"
+mv -f "$stage/local-build.zip" build/local-build.zip

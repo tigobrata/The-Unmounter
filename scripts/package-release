@@ -1,0 +1,24 @@
+#!/bin/bash
+# Called manually on the publisher's Mac. Submits the signed build to Apple.
+set -euo pipefail
+: "${DEVELOPER_ID_APPLICATION:?Set the Developer ID Application signing identity}"
+: "${NOTARY_PROFILE:?Set the name of a configured notarytool Keychain profile}"
+[[ "$DEVELOPER_ID_APPLICATION" == "Developer ID Application: "* ]] || exit 2
+cd "$(dirname "$0")/.."
+scripts/build
+stage=$(mktemp -d "$PWD/build/release.XXXXXX")
+trap 'rm -rf "$stage"' EXIT
+ditto -x -k build/local-build.zip "$stage"
+app="$stage/The Unmounter.app"
+/usr/bin/codesign --force --timestamp --options runtime --sign "$DEVELOPER_ID_APPLICATION" "$app"
+/usr/bin/codesign --verify --deep --strict "$app"
+ditto -c -k --sequesterRsrc --keepParent "$app" "$stage/submission.zip"
+xcrun notarytool submit "$stage/submission.zip" --keychain-profile "$NOTARY_PROFILE" --wait
+xcrun stapler staple "$app"
+xcrun stapler validate "$app"
+/usr/sbin/spctl --assess --type execute --verbose=4 "$app"
+version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")
+archive="The-Unmounter-$version.zip"
+ditto -c -k --sequesterRsrc --keepParent "$app" "$stage/$archive"
+(cd "$stage" && shasum -a 256 "$archive" > "$archive.sha256")
+mv "$stage/$archive" "$stage/$archive.sha256" build/

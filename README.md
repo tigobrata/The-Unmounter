@@ -1,2 +1,32 @@
-# The-Unmounter
-A macOS utility for safely ejecting external drives, USB sticks, and SD cards. When an eject is blocked, The Unmounter shows which apps and files are still in use so you can save your work and try again.
+# The Unmounter
+
+I built The Unmounter because I got tired of my Mac telling me a drive was “in use” without saying what was using it.
+
+Click **Eject** beside your drive, USB stick, or SD card. If macOS refuses, open **Investigate** to see which app or file is holding it up. Save your work, close what’s open, and try again. When you see **Safe to unplug**, you’re good to go.
+
+## How it protects data
+
+The worker identifies physical media and follows its partitions and APFS volumes. It checks the device identity again before unmount and eject. It uses normal macOS unmount and eject commands. A quiet file can still contain unsaved changes. Ordinary file holders go to the Investigator for review. Automatic intervention is limited to a normal quit request for Finder and narrowly matched AirDrop helper handling. A manually confirmed stop can discard unsaved work, including work on another drive. macOS, hardware errors, and limited process visibility can prevent a confirmed eject.
+
+## Build and test
+
+On a Mac with the system Ruby, REXML, AppKit, osacompile, diskutil, lsof and hdiutil available, run the following from the repository root.
+
+```sh
+scripts/build
+/usr/bin/ruby tests/discovery.rb
+/usr/bin/ruby tests/faults.rb
+/usr/bin/ruby tests/process_safety.rb
+/usr/bin/ruby tests/busy_files.rb
+/usr/bin/ruby tests/soak.rb 6 APFS
+```
+
+The build produces `build/local-build.zip` for local testing. The soak test accepts HFS+, APFS, ExFAT and “MS-DOS FAT32”. It creates a new disk image, matches its backing file and virtual-device type, writes randomized data, ejects, remounts and checks SHA-256. The GitHub Actions workflow runs tests on changes and schedules longer nightly runs when enabled on GitHub.
+
+## Privacy and support
+
+The app's own code has no telemetry, account, advertising or network client. It reads local disk metadata, process IDs and open file paths to explain blockers. The UI receives those results through a private, unlinked temporary file. The worker keeps a per-drive lock file in the user's Library/Caches directory. macOS may independently perform Gatekeeper checks or keep system logs. Report the app version, macOS version, drive type, file system and observed outcome. Redact personal filenames and device identifiers from screenshots.
+
+## Distribution status
+
+Version 1.7 is a local release candidate. See RELEASE.md for the signed distribution procedure, open compatibility questions and hardware tests. Public licensing and the support contact are pending publisher decisions.
