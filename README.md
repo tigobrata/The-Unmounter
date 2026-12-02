@@ -4,6 +4,16 @@ I built The Unmounter because I got tired of my Mac telling me a drive was “in
 
 Click **Eject** beside your drive, USB stick, or SD card. If macOS refuses, open **Investigate** to see which app or file is holding it up. Save your work, close what’s open, and try again. When you see **Safe to unplug**, you’re good to go.
 
+## How I built and tested it
+
+I used Codex extensively to write, revise, and test The Unmounter. I set the requirements and tried the app on my Mac. The app itself doesn’t use AI when it runs, and it has no telemetry.
+
+One test exposed a case I cared about: a program could be closed just because it had a folder open on the drive. The app now leaves ordinary blockers for you to review in **Investigate**, and it waits for macOS to confirm a normal eject before saying **Safe to unplug**.
+
+The test suite completed **80 eject and remount cycles** across three development stages, including **24 on the final 1.7 worker**. Every post-remount file checksum matched. The tests also exercised drive swaps, failed ejects, and an attempt to stop a process that was still writing. The stress tests used disposable disk images on one Mac. Physical SD cards, USB drives, broader macOS compatibility, and the signed download still need testing.
+
+[Read the test results](TEST-RESULTS.md) · [See the automated tests](tests/) · [Follow the release checklist](RELEASE.md)
+
 ## How it protects data
 
 The worker identifies physical media and follows its partitions and APFS volumes. It checks the device identity again before unmount and eject. It uses normal macOS unmount and eject commands. A quiet file can still contain unsaved changes. Ordinary file holders go to the Investigator for review. Automatic intervention is limited to a normal quit request for Finder and narrowly matched AirDrop helper handling. A manually confirmed stop can discard unsaved work, including work on another drive. macOS, hardware errors, and limited process visibility can prevent a confirmed eject.
