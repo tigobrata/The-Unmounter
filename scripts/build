@@ -15,8 +15,8 @@ setkey() {
   /usr/libexec/PlistBuddy -c "Add :$1 string $2" "$plist"
 }
 setkey CFBundleIdentifier pt.tiago.the-unmounter
-setkey CFBundleShortVersionString 1.8
-setkey CFBundleVersion 9
+setkey CFBundleShortVersionString 1.9
+setkey CFBundleVersion 10
 setkey NSRemovableVolumesUsageDescription 'Check which apps are using files on the drive you select.'
 for capability in AppleEvents AppleMusic Calendars Camera Contacts HomeKit Microphone PhotoLibrary Reminders Siri SystemAdministration; do
   /usr/libexec/PlistBuddy -c "Delete :NS${capability}UsageDescription" "$plist" >/dev/null 2>&1 || true

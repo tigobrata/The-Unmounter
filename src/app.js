@@ -77,9 +77,15 @@ function parentApp(r) {
   }
   return null
 }
+function appOwnerRow(r) {
+  if(!r || !r.app_on_drive || r.app_on_drive.main)return r
+  const owners=rows.filter(row=>row.app_on_drive && row.app_on_drive.main && row.app_on_drive.bundle===r.app_on_drive.bundle)
+  return owners.length===1 ? owners[0] : r
+}
 function friendlyName(r) {
   const a=normalApp(r)
   if(a)return ObjC.unwrap(a.localizedName)
+  if(r.app_on_drive)return r.app_on_drive.main ? r.app_on_drive.label : 'A helper for '+r.app_on_drive.label
   const p=parentApp(r)
   if(p)return 'A helper for '+ObjC.unwrap(p.localizedName)
   return 'A background helper'
@@ -96,18 +102,21 @@ function clearConfirm(){
 }
 function redrawPanel() {
   clearConfirm()
-  const r=currentRow(), a=normalApp(r), p=parentApp(r)
+  const r=currentRow(), owner=appOwnerRow(r), a=normalApp(owner) || (owner && owner.app_on_drive && owner.app_on_drive.main ? appFor(owner) : null), p=parentApp(r)
+  const canQuitApp=owner && owner.app_on_drive && owner.app_on_drive.main
   fileMenu.removeAllItems
   if(r)r.paths.forEach((v,i)=>fileMenu.addItemWithTitle((r.paths.length>1 ? (i+1)+'. ' : '')+friendlyFile(v)))
   if(!fileMenu.numberOfItems)fileMenu.addItemWithTitle('No open file to show')
   showFile.enabled=!!(r && r.paths.length)
   showApp.enabled=!!(a || p)
   showApp.title=a || p ? 'Open '+ObjC.unwrap((a || p).localizedName) : 'No app window to open'
-  quitBtn.enabled=forceBtn.enabled=!!(r && r.controllable && !r.moving)
-  quitBtn.title=a?'Ask app to close…':'Ask helper to stop…'
-  explanation.stringValue=lastFailure.startsWith('Force Eject') ? lastFailure : !r?(lastFailure?'The Mac hasn’t named what is keeping the drive busy.':'Nothing has a file open here right now.'):
+  forceBtn.enabled=!!(r && r.controllable && !r.moving)
+  quitBtn.enabled=!!(owner && owner.controllable && !owner.moving && r && !r.moving)
+  quitBtn.title=canQuitApp?'Quit app and retry…':(a?'Ask app to close…':'Ask helper to stop…')
+  explanation.stringValue=/^(Force Eject|Quit and retry)/.test(lastFailure) ? lastFailure : !r?(lastFailure?'The Mac hasn’t named what is keeping the drive busy.':'Nothing has a file open here right now.'):
     r.moving?'The open files changed while we checked. Something may still be copying or saving.':
     r.writable?'A file is open for changes. There may be work waiting to be saved.':
+    r.app_on_drive?r.app_on_drive.label+' is running from this drive. macOS may keep the drive mounted while the app or its helpers are open.':
     r.folders?'A folder on this drive is still open. Closing its window may free the drive.':
     r.paths.length && r.paths.every(v=>v.endsWith('/.DS_Store'))?'Finder’s folder settings are open. This small file remembers things like how icons are arranged.':
     r.mapped?'Part of a file is still in use, even though its window may be closed.':
@@ -115,6 +124,7 @@ function redrawPanel() {
   const helper=r && !a ? 'Helpers do small jobs for apps and often have no window of their own. ' : ''
   guidance.stringValue=!r?'Choose Try ejecting. Keep the drive plugged in until you see “Safe to unplug.”':
     r.moving?'Let the copy or save finish. Then choose Check again.':
+    canQuitApp?'Save any work and stop running tasks in '+owner.app_on_drive.label+', then choose Quit app and retry.':
     helper+(a || p?'Open the app and check for a copy or unsaved work.':'Use Show in Finder to see which file or folder is involved.')
   details.stringValue=logDetails ? ((r ? (r.name || '')+'  ·  PID '+r.pid+'   '+r.program+'\n'+(r.paths[Number(fileMenu.indexOfSelectedItem)] || '')+'\n' : '')+lastFailure) : ''
 }
@@ -146,7 +156,7 @@ function layoutInvestigator(empty) {
   panel.setContentSize($.NSMakeSize(668,empty?(logDetails && lastFailure ? 250 : 195):572))
   if(empty) {
     emptyTitle.stringValue=lastFailure?'The drive is still connected':'No open files found'
-    emptyBody.stringValue=lastFailure.startsWith('Force Eject') ? lastFailure : lastFailure?'The last eject didn’t finish. Check again for an app using this drive, or retry the eject.':'No apps currently show open files on '+target.name+'. You can try ejecting it now.'
+    emptyBody.stringValue=/^(Force Eject|Quit and retry)/.test(lastFailure) ? lastFailure : lastFailure?'The last eject didn’t finish. Check again for an app using this drive, or retry the eject.':'No apps currently show open files on '+target.name+'. You can try ejecting it now.'
     emptyToggle.hidden=!lastFailure
     if(logDetails && lastFailure) {emptyPage.setFrameSize($.NSMakeSize(668,250));emptyTitle.setFrameOrigin($.NSMakePoint(123,181));emptyBody.setFrameOrigin($.NSMakePoint(124,118))} else {emptyPage.setFrameSize($.NSMakeSize(668,195));emptyTitle.setFrameOrigin($.NSMakePoint(123,123));emptyBody.setFrameOrigin($.NSMakePoint(124,60))}
     emptyDetails.stringValue=logDetails?lastFailure:''
@@ -187,7 +197,7 @@ function openInvestigator(d, reason) {
   panel.makeKeyAndOrderFront(null);start('inspect',[d.id,d.token])
 }
 function loadRows(items) {
-  rows=items;appMenu.removeAllItems
+  rows=items.slice().sort((a,b)=>Number(!!(b.app_on_drive && b.app_on_drive.main))-Number(!!(a.app_on_drive && a.app_on_drive.main)));appMenu.removeAllItems
   if (!rows.length) appMenu.addItemWithTitle('No visible app')
   rows.forEach((r,i)=>appMenu.addItemWithTitle((rows.length>1 ? (i+1)+'. ' : '')+friendlyName(r)+'   ·   '+r.paths.length+' open location'+(r.paths.length===1?'':'s')))
   layoutInvestigator(rows.length===0);redrawPanel()
@@ -200,9 +210,10 @@ function inform(title,body,choice) {
   return a.runModal===1001
 }
 function act(force, driveOnly) {
-  const r=currentRow()
+  const r=force ? currentRow() : appOwnerRow(currentRow())
+  const quitAndEject=!force && r && r.app_on_drive && r.app_on_drive.main
   if(job || !target || (!driveOnly && (!r || !r.controllable || r.moving)))return
-  clearConfirm();pendingChoice={drive:target,row:r,action:driveOnly?'force-eject':force?'force':'quit'}
+  clearConfirm();pendingChoice={drive:target,row:r,action:driveOnly?'force-eject':force?'force':quitAndEject?'quit-and-eject':'quit'}
   confirmBox=$.NSView.alloc.initWithFrame($.NSMakeRect(16,87,636,402))
   const compact=driveOnly && !rows.length
   if(compact) confirmBox.frame=$.NSMakeRect(0,0,668,195)
@@ -219,13 +230,13 @@ function act(force, driveOnly) {
     place(button('Force Eject','applyChoice:'),148,24,135,34,confirmBox)
     return
   }
-  copy(force?'Stop it now?':'Ask it to close?',27,312,580,40,25,true)
+  copy(force?'Stop it now?':quitAndEject?'Quit and retry ejecting?':'Ask it to close?',27,312,580,40,25,true)
   copy(friendlyName(r),27,273,580,30,18,true)
   copy(force?'Only do this if you have saved your work and checked that nothing is copying. Stopping this task immediately can lose unsaved changes.':'Save your work first. An app may ask you to save before it closes. A helper without a window may stop immediately.',27,146,572,110,16,false)
-  copy('The drive stays plugged in. You can try ejecting again afterward.',27,95,580,45,14,false)
+  copy(quitAndEject?'The Unmounter retries the normal eject after the app closes.':'The drive stays plugged in. You can try ejecting again afterward.',27,95,580,45,14,false)
   const cancel=button('Keep it running','cancelChoice:');blue(cancel)
   place(cancel,24,34,170,36,confirmBox)
-  place(button(force?'Stop now':'Ask to close','applyChoice:'),204,34,160,36,confirmBox)
+  place(button(force?'Stop now':quitAndEject?'Quit and retry':'Ask to close','applyChoice:'),204,34,160,36,confirmBox)
 }
 function pickDrive(sender) {
   if (job && operation==='list') { job.waitUntilExit; discardOutput(); job=null }
@@ -254,7 +265,7 @@ function start(op, args) {
   p.standardError = $.NSFileHandle.fileHandleWithNullDevice
   operation = op
   lastScan = Date.now()
-  if (op === 'eject' || op === 'force-eject') {
+  if (op === 'eject' || op === 'force-eject' || op === 'quit-and-eject') {
     status.stringValue = op === 'force-eject' ? 'Checking for writes before force eject…' : 'Ejecting '+selectedName+'…  Waiting for transfers and releasing idle apps.'
     refresh.enabled = false
     render(true)
@@ -288,6 +299,7 @@ function tick() {
   if(payload.error) {
     if(done==='force-eject') { render(false); failed(payload.error); openInvestigator(target,'Force Eject: '+payload.error); return }
     if(done==='eject') { signature=null;render(false);sticky=true;status.stringValue='Drive still connected. Open Investigate to check your files.';openInvestigator(target,payload.error); return }
+    if(done==='quit-and-eject') { render(false); openInvestigator(target,'Quit and retry: '+payload.error); return }
     if(done==='inspect' || done==='action') {
       lastFailure=payload.error;loadRows([]);explanation.stringValue=payload.error
       if(done==='action') inform('Check the drive again',payload.error)
@@ -304,6 +316,7 @@ function tick() {
     if(next!==signature) { drives=payload.result;signature=next;render(false) }
     if(!sticky) status.stringValue=drives.length?'Ready to eject.':'Connect an SD card or an external drive.'
   } else {
+    if(done==='quit-and-eject')selectedName=target.name
     if(panel) panel.orderOut(null)
     sticky=true;status.stringValue=selectedName+' · Safe to unplug.'
     status.toolTip=status.stringValue
@@ -359,14 +372,17 @@ ObjC.registerSubclass({
     }},
     'showApp:':{types:['void',['id']],implementation:function(){
       const r=currentRow();if(!r)return
-      const a=normalApp(r) || parentApp(r); if(a) a.activateWithOptions(3)
+      const owner=appOwnerRow(r)
+      const a=normalApp(owner) || (owner && owner.app_on_drive && owner.app_on_drive.main ? appFor(owner) : null) || parentApp(r); if(a) a.activateWithOptions(3)
     }},
     'cancelChoice:':{types:['void',['id']],implementation:function(){clearConfirm()}},
     'applyChoice:':{types:['void',['id']],implementation:function(){
       const c=pendingChoice;if(!c || job)return
       clearConfirm()
       if(c.action==='force-eject') { panel.orderOut(null);selectedName=c.drive.name;start('force-eject',[c.drive.id,c.drive.token]);return }
-      start('action',[c.drive.id,c.drive.token,String(c.row.pid),c.row.proof,c.action])
+      const args=[c.drive.id,c.drive.token,String(c.row.pid),c.row.proof]
+      if(c.action==='quit-and-eject')start('quit-and-eject',args)
+      else start('action',args.concat(c.action))
     }},
     'forceDrive:':{types:['void',['id']],implementation:function(){act(true,true)}},
     'askQuit:':{types:['void',['id']],implementation:function(){act(false)}},

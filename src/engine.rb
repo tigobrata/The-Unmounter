@@ -211,7 +211,15 @@ class Unmounter
     parents
   end
 
+  def app_on_drive(executable, mounts)
+    return unless mounts.any? { |mount| executable.start_with?(mount + '/') }
+    bundle, inside = executable.split('.app/', 2)
+    return unless inside && inside.start_with?('Contents/')
+    {bundle: bundle + '.app', label: File.basename(bundle), main: inside.match?(%r{\AContents/MacOS/[^/]+\z})}
+  end
+
   def inspect_drive(id, token)
+    mounts = selected(id, token)[:mounts]
     sample(id, token).map do |pid, row|
       who = identity(pid)
       next unless who
@@ -222,7 +230,7 @@ class Unmounter
       safe_target = ok.success? && path.start_with?('/') && pid > 1 && row[:uid] == Process.uid &&
         ![Process.pid,Process.ppid].include?(pid) &&
         (!path.match?(%r{\A/(System/|usr/libexec/|usr/sbin/|sbin/)}) || path == FINDER || AIRDROP.match?(path))
-      {pid: pid, name: row[:name], program: path, parents: parent_chain(pid), proof: fingerprint,
+      {pid: pid, name: row[:name], program: path, app_on_drive: app_on_drive(path, mounts), parents: parent_chain(pid), proof: fingerprint,
        moving: row[:moving], writable: files.any? { |h| %w[w u].include?(h[:access]) },
        folders: files.all? { |h| h[:type] == 'DIR' }, mapped: files.any? { |h| h[:fd] == 'txt' },
        controllable: safe_target && !COPY_TOOLS.include?(row[:name]), paths: files.map { |h| visible_path(h) }.compact.uniq}
@@ -240,6 +248,15 @@ class Unmounter
     raise 'That app has already closed.' unless who && who == identity(pid)
     if action == 'force'
       Process.kill('KILL',pid)
+    elsif action == 'quit-and-eject'
+      raise 'Choose the main app before asking it to quit.' unless row.dig(:app_on_drive, :main)
+      reply, _, ok = capture('/usr/bin/osascript','-l','JavaScript',File.join(__dir__,'quit.js'),pid.to_s,'reviewed-app')
+      raise 'The app did not accept the quit request. Open it and check for a save or shutdown prompt.' unless ok.success? && reply.strip == 'requested'
+      16.times do
+        return eject_selected(id, token) if identity(pid) != who
+        sleep 0.5
+      end
+      raise 'The app is still open. Check it for a save or shutdown prompt, then try ejecting again.'
     elsif action == 'quit'
       reply, _, ok = capture('/usr/bin/osascript','-l','JavaScript',File.join(__dir__,'quit.js'),pid.to_s)
       raise 'The app declined to quit. Open it to check for a save prompt.' if reply.strip == 'declined'
@@ -366,6 +383,7 @@ if $PROGRAM_NAME == __FILE__
     when 'list' then engine.inventory
     when 'inspect' then engine.inspect_drive(*ARGV.drop(1))
     when 'action' then engine.with_drive_lock(ARGV.fetch(1),ARGV.fetch(2)) { engine.reviewed_action(*ARGV.drop(1)) }
+    when 'quit-and-eject' then engine.with_drive_lock(ARGV.fetch(1),ARGV.fetch(2)) { engine.reviewed_action(*ARGV.drop(1),'quit-and-eject') }
     when 'force-eject' then engine.force_eject(ARGV.fetch(1),ARGV.fetch(2))
     when 'eject' then engine.eject(ARGV.fetch(1),ARGV.fetch(2))
     else raise 'Unknown operation.'

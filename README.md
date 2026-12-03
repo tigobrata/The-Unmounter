@@ -47,4 +47,4 @@ Include the app version, macOS version, drive type, file system, and what happen
 
 ## Distribution status
 
-Version 1.8 is a local release candidate. See RELEASE.md for the signed distribution procedure, open compatibility questions and hardware tests. Public licensing and the support contact are pending publisher decisions.
+Version 1.9 is a local release candidate. See RELEASE.md for the signed distribution procedure, open compatibility questions and hardware tests. Public licensing and the support contact are pending publisher decisions.
