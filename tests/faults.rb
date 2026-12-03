@@ -11,6 +11,7 @@ class Fault < Unmounter
   end
   def sleep(*); end
   def holders(*); {};end
+  def image_dependencies(*); []; end
   def capture(*args)
     op=args[1]; @ops<<op
     ok = case op

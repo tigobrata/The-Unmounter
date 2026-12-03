@@ -24,6 +24,8 @@ The test suite completed **80 eject and remount cycles** across three developmen
 
 The worker identifies physical media and follows its partitions and APFS volumes. It checks the device identity again before unmount and eject. It uses normal macOS unmount and eject commands. A quiet file can still contain unsaved changes. Ordinary file holders go to the Investigator for review. Automatic intervention is limited to a normal quit request for Finder and narrowly matched AirDrop helper handling. A manually confirmed stop can discard unsaved work, including work on another drive. macOS, hardware errors, and limited process visibility can prevent a confirmed eject.
 
+When the selected drive hosts a mounted read-only disk image, the app tries to detach that image cleanly. The Investigator also offers **Force Eject** for a stuck drive. This requires confirmation and refuses when it sees a writer, possible transfer activity, or a mounted disk image that could not be detached safely. A snapshot of open files cannot detect every kind of pending work.
+
 ## Build and test
 
 On a Mac with the system Ruby, REXML, AppKit, osacompile, diskutil, lsof and hdiutil available, run the following from the repository root.
@@ -45,4 +47,4 @@ Include the app version, macOS version, drive type, file system, and what happen
 
 ## Distribution status
 
-Version 1.7 is a local release candidate. See RELEASE.md for the signed distribution procedure, open compatibility questions and hardware tests. Public licensing and the support contact are pending publisher decisions.
+Version 1.8 is a local release candidate. See RELEASE.md for the signed distribution procedure, open compatibility questions and hardware tests. Public licensing and the support contact are pending publisher decisions.

@@ -268,7 +268,56 @@ class Unmounter
     with_drive_lock(id, token) { eject_selected(id, token) }
   end
 
+  def image_dependencies(mounts)
+    return [] if mounts.empty?
+    images = plist('/usr/bin/hdiutil','info','-plist').fetch('images', [])
+    images.select do |image|
+      [image['image-path'], image['shadow-path']].compact.any? do |path|
+        mounts.any? { |mount| path.start_with?(mount + '/') }
+      end
+    end
+  end
+
+  def detach_readonly_images(id, token)
+    image_dependencies(selected(id, token)[:mounts]).each do |image|
+      next unless image['writeable'] == false && !image['shadow-path'] && image['owner-uid'] == Process.uid
+      nodes = image.fetch('system-entities', []).map { |entity| entity['dev-entry'] }
+      device = nodes.compact.find { |node| node.match?(%r{\A/dev/disk\d+\z}) }
+      next unless device
+      mounts = selected(id, token)[:mounts]
+      next unless image_dependencies(mounts).include?(image)
+      # A normal detach lets macOS refuse if something still needs the image.
+      capture('/usr/bin/hdiutil','detach',device)
+    end
+  end
+
+  def force_eject(id, token)
+    with_drive_lock(id, token) do
+      detach_readonly_images(id, token)
+      before = selected(id, token)[:mounts]
+      first = holders(before)
+      sleep 1
+      mounts = selected(id, token)[:mounts]
+      raise 'The mounted volumes changed. Check again before using Force Eject.' unless mounts == before
+      last = holders(mounts)
+      unsafe = last.any? do |pid, holder|
+        first[pid] != holder || COPY_TOOLS.include?(holder[:name]) ||
+          holder[:handles].empty? ||
+          holder[:handles].any? { |fd| fd[:access] != 'r' && !(fd[:type] == 'DIR' && fd[:fd] == 'cwd') }
+      end
+      raise 'Force Eject stopped. A file may still be copying, saving, or open for writing. Keep the drive connected.' if unsafe
+      unless image_dependencies(mounts).empty?
+        raise 'Force Eject stopped. Eject the mounted disk image first, then try again.'
+      end
+      selected(id, token)
+      out, err, status = capture(DISK,'eject', 'force',id)
+      raise "Force Eject was not confirmed. Keep the drive connected. #{out.strip} #{err.strip}" unless status.success?
+      'Safe to unplug.'
+    end
+  end
+
   def eject_selected(id, token)
+    detach_readonly_images(id, token)
     idle_holders(id, token)
     selected(id, token)
     out, err, status = capture(DISK,'unmountDisk',id)
@@ -317,6 +366,7 @@ if $PROGRAM_NAME == __FILE__
     when 'list' then engine.inventory
     when 'inspect' then engine.inspect_drive(*ARGV.drop(1))
     when 'action' then engine.with_drive_lock(ARGV.fetch(1),ARGV.fetch(2)) { engine.reviewed_action(*ARGV.drop(1)) }
+    when 'force-eject' then engine.force_eject(ARGV.fetch(1),ARGV.fetch(2))
     when 'eject' then engine.eject(ARGV.fetch(1),ARGV.fetch(2))
     else raise 'Unknown operation.'
     end

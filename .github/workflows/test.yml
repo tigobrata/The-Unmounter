@@ -24,6 +24,7 @@ jobs:
       - run: /usr/bin/ruby tests/faults.rb
       - run: /usr/bin/ruby tests/process_safety.rb
       - run: /usr/bin/ruby tests/busy_files.rb
+      - run: /usr/bin/ruby tests/force_eject.rb
       - run: /usr/bin/ruby tests/soak.rb "${CYCLES}"
         env:
           CYCLES: ${{ github.event_name == 'schedule' && '30' || '6' }}
