@@ -1,6 +1,6 @@
 # Security policy
 
-The Unmounter is a macOS disk eject utility. Version 1.7 is a local release candidate. See the [release checklist](RELEASE.md) for signing, notarization, and hardware testing status.
+The Unmounter is a macOS disk eject utility. Version 1.9 is a local release candidate. See the [release checklist](RELEASE.md) for signing, notarization, and hardware testing status.
 
 ## Report a security or data-loss issue
 

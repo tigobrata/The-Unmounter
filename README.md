@@ -16,7 +16,7 @@ I used Codex extensively to write, revise, and test The Unmounter. I set the req
 
 While reviewing the eject logic, we found that a program could be closed just because it had a folder open on the drive. The app now leaves ordinary blockers for you to review in **Investigate**, and it waits for macOS to confirm a normal eject before saying **Safe to unplug**.
 
-The test suite completed **80 eject and remount cycles** across three development stages, including **24 on the final 1.7 worker**. Every post-remount file checksum matched. The tests also exercised drive swaps, failed ejects, and an attempt to stop a process that was still writing. The stress tests used disposable disk images on one Mac. Physical SD cards, USB drives, broader macOS compatibility, and the signed download still need testing.
+The test suite completed **80 eject and remount cycles** across three development stages, including **24 on the 1.7 worker**. Every post-remount file checksum matched. The tests also exercised drive swaps, failed ejects, and an attempt to stop a process that was still writing. The stress tests used disposable disk images on one Mac. Physical SD cards, USB drives, broader macOS compatibility, and the signed download still need testing.
 
 [Read the test results](TEST-RESULTS.md) · [See the automated tests](tests/) · [Follow the release checklist](RELEASE.md)
 
@@ -24,7 +24,7 @@ The test suite completed **80 eject and remount cycles** across three developmen
 
 The worker identifies physical media and follows its partitions and APFS volumes. It checks the device identity again before unmount and eject. It uses normal macOS unmount and eject commands. A quiet file can still contain unsaved changes. Ordinary file holders go to the Investigator for review. Automatic intervention is limited to a normal quit request for Finder and narrowly matched AirDrop helper handling. A manually confirmed stop can discard unsaved work, including work on another drive. macOS, hardware errors, and limited process visibility can prevent a confirmed eject.
 
-When the selected drive hosts a mounted read-only disk image, the app tries to detach that image cleanly. The Investigator also offers **Force Eject** for a stuck drive. This requires confirmation and refuses when it sees a writer, possible transfer activity, or a mounted disk image that could not be detached safely. A snapshot of open files cannot detect every kind of pending work.
+When the selected drive hosts a mounted read-only disk image, the app tries to detach that image cleanly. The Investigator also offers **Force Eject** for a stuck drive. This requires confirmation and refuses when it sees a writer, possible transfer activity, or a mounted disk image that could not be detached safely. A snapshot of open files cannot detect every kind of pending work. If an app is running directly from the drive, **Quit app and retry** requests a normal quit and waits for the app to close before retrying the eject.
 
 ## Build and test
 

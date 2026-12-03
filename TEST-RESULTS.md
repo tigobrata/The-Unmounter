@@ -16,3 +16,9 @@
 The soak suite alternated clean closes and temporary open writers, used randomized payloads, and compared the full file after remount. The 80 successful cycles span three development stages. Of these, 24 ran against the final worker. Three initial test setups failed before completing their runs. The harness was corrected for macOS temporary-path aliases, FAT volume labels, and exFAT fixture creation. Successful reruns appear above. Test cleanup now avoids recursive deletion of a mount directory.
 
 This evidence covers one Mac and synthetic disk media in the stress suite. Independent testing on physical SD cards, USB drives, other macOS releases and a browser-downloaded notarized build remains open.
+
+## 1.8 and 1.9 follow-up · 3 December 2026
+
+- **1.8.** A read-only disk image backed by a file on disposable media was detached cleanly before ejecting the backing volume. Force Eject refused an open writer, succeeded with an idle reader, and preserved the test file after remount.
+- **1.9.** A real macOS app launched from a disposable disk image was identified by name and quit normally. The normal eject then succeeded. A separate path test checked bundled helpers and drive-name boundaries. Regression checks passed for an active writer, stale Investigator selections, drive replacement, concurrent ejects, and OS refusals.
+- The 1.9 bundle was built and launched on the development Mac. The app-from-drive integration test ran on that Mac. Developer ID signing and notarization are still pending.
