@@ -41,8 +41,7 @@ workspace('unmounter-external-app-') do |dir|
     if row && engine.identity(row[:pid]) && engine.identity(row[:pid]).end_with?(app + '/Contents/MacOS/applet')
       Process.kill('TERM',row[:pid]) rescue nil
     end
-    dev = engine.image_device
-    run!('/usr/bin/hdiutil','detach',dev) if dev
+    engine.detach
     File.unlink(script)
   end
 end

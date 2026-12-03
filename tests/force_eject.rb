@@ -62,10 +62,8 @@ workspace('unmounter-force-') do |dir|
     assert(File.binread(file) == 'keep me intact', 'data is intact after force eject and remount')
   ensure
     if defined?(path) && path && File.file?(path)
-      nested = TestImage.new(path).image_device
-      run!('/usr/bin/hdiutil','detach',nested) if nested
+      TestImage.new(path).detach
     end
-    device = engine.image_device
-    run!('/usr/bin/hdiutil','detach',device) if device
+    engine.detach
   end
 end

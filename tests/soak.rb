@@ -58,7 +58,6 @@ workspace('unmounter-soak-') do |dir|
     raise 'Final hash mismatch' unless Digest::SHA256.file(File.join(mount,"café #{name}.bin")).hexdigest == previous
     puts "PASS #{cycles} SHA-256 comparisons after remount"
   ensure
-    id=engine.image_device
-    run!('/usr/bin/hdiutil','detach',id) if id
+    engine.detach
   end
 end

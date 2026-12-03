@@ -21,6 +21,26 @@ class TestImage < Unmounter
     return [] unless id && plist(DISK,'info','-plist',id)['VirtualOrPhysical'] == 'Virtual'
     [id]
   end
+  # Disk Arbitration can take a moment to release a test image after a writer exits.
+  def detach
+    delays = [0, 0.5, 1, 2, 4]
+    delays.each_with_index do |delay, index|
+      sleep(delay) if delay.positive?
+      id = image_device
+      return unless id
+      unless plist(DISK,'info','-plist',id)['VirtualOrPhysical'] == 'Virtual'
+        raise "Refusing to detach non-virtual disk #{id}"
+      end
+      out, err, status = capture('/usr/bin/hdiutil','detach',id)
+      return if status.success?
+      detail = [out,err].join("\n").strip
+      if index == delays.length - 1 || !detail.match?(/resource busy/i)
+        raise "Could not detach test image #{id}: #{detail}"
+      end
+      warn "Test image #{id} is still busy. Retrying normal detach."
+    end
+  end
+
 end
 
 def run!(*args)

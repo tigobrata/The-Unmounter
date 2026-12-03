@@ -37,7 +37,6 @@ workspace('unmounter-writer-') do |dir|
       Process.kill('TERM',writer) rescue nil
       Process.waitpid(writer) rescue nil
     end
-    id=engine.image_device
-    run!('/usr/bin/hdiutil','detach',id) if id
+    engine.detach
   end
 end
